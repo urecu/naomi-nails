@@ -111,10 +111,12 @@ textarea{height:80px;resize:none}
 .tab-btn{flex:1;padding:10px;text-align:center;font-size:13px;cursor:pointer;color:var(--muted);background:none;border:none;font-family:'Jost',sans-serif;border-bottom:2px solid transparent;margin-bottom:-1px}
 .tab-btn.active{color:var(--rose);border-bottom-color:var(--rose);font-weight:500}
 /* LOGIN MODAL */
-.login-modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(30,14,8,0.6);display:flex;align-items:flex-end;justify-content:center;z-index:400}
-.login-modal{background:var(--white);border-radius:20px 20px 0 0;padding:1.5rem;width:100%;max-width:440px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.login-modal-overlay{position:fixed;top:var(--vt,0px);left:0;right:0;bottom:0;background:rgba(30,14,8,0.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;z-index:400}
+.login-modal{background:var(--white);border-radius:20px 20px 0 0;padding:1.5rem;padding-bottom:calc(1.5rem + max(var(--kb,0px),env(safe-area-inset-bottom,0px)));scroll-padding-bottom:var(--kb,0px);width:100%;max-width:440px;max-height:calc(100% - max(28px,env(safe-area-inset-top,0px)));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 /* cand e o fereastra deschisa, pagina din spate nu se mai misca */
 html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
+/* fade usor al continutului chiar deasupra tastaturii */
+.login-modal::after{content:'';display:block;position:sticky;bottom:var(--kb,0px);height:36px;margin-top:-36px;background:linear-gradient(to bottom,rgba(255,255,255,0),var(--white));pointer-events:none}
 body.modal-open{position:fixed;left:0;right:0;width:100%}
 .login-modal-overlay,.rv-modal-overlay{overscroll-behavior:contain}
 /* PROFILE */
@@ -1395,13 +1397,14 @@ async function uploadAvatar(input){
   var locked=false,savedY=0,SEL='.login-modal-overlay,.rv-modal-overlay';
   function overlays(){return Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(function(el){return getComputedStyle(el).display!=='none';});}
   function fit(list){
-    var vv=window.visualViewport;
+    // fereastra ocupa tot ecranul pana jos (alb), iar tastatura doar ii "ia" loc
+    // din interior (padding), deci continutul se duce sub tastatura, nu apare pagina din spate
+    var vv=window.visualViewport,ih=window.innerHeight;
+    var vt=vv?Math.max(0,Math.round(vv.offsetTop)):0;
+    var kb=vv?Math.max(0,Math.round(ih-vv.height-vv.offsetTop)):0;
     list.forEach(function(el){
-      var t=vv?Math.round(vv.offsetTop)+'px':'0px';
-      var h=vv?Math.round(vv.height)+'px':'';
-      if(el.style.top!==t)el.style.top=t;
-      if(h&&el.style.height!==h)el.style.height=h;
-      if(el.style.bottom!=='auto')el.style.bottom='auto';
+      if(el.style.getPropertyValue('--vt')!==vt+'px')el.style.setProperty('--vt',vt+'px');
+      if(el.style.getPropertyValue('--kb')!==kb+'px')el.style.setProperty('--kb',kb+'px');
     });
   }
   function sync(){
