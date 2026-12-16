@@ -112,7 +112,11 @@ textarea{height:80px;resize:none}
 .tab-btn.active{color:var(--rose);border-bottom-color:var(--rose);font-weight:500}
 /* LOGIN MODAL */
 .login-modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(30,14,8,0.6);display:flex;align-items:flex-end;justify-content:center;z-index:400}
-.login-modal{background:var(--white);border-radius:20px 20px 0 0;padding:1.5rem;width:100%;max-width:440px;max-height:90vh;overflow-y:auto}
+.login-modal{background:var(--white);border-radius:20px 20px 0 0;padding:1.5rem;width:100%;max-width:440px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* cand e o fereastra deschisa, pagina din spate nu se mai misca */
+html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}
+body.modal-open{position:fixed;left:0;right:0;width:100%}
+.login-modal-overlay,.rv-modal-overlay{overscroll-behavior:contain}
 /* PROFILE */
 .profile-view-wrap{max-width:440px;margin:0 auto;padding:1.5rem}
 /* FOOTER */
@@ -474,7 +478,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
   .rv-login-prompt button{background:var(--rose);color:white;border:none;border-radius:25px;padding:11px 28px;font-size:14px;font-family:'Jost',sans-serif;cursor:pointer}
   .rv-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:none;align-items:flex-end}
   .rv-modal-overlay.open{display:flex}
-  .rv-modal{background:var(--cream);border-radius:24px 24px 0 0;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+  .rv-modal{background:var(--cream);border-radius:24px 24px 0 0;width:100%;max-height:min(88vh,100%);display:flex;flex-direction:column;overflow:hidden}
   .rv-modal-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--white);flex-shrink:0}
   .rv-modal-head h3{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:500;color:var(--dark)}
   .rv-modal-close{background:var(--cream);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:16px;color:var(--muted)}
@@ -482,7 +486,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
   .rv-filters::-webkit-scrollbar{display:none}
   .rv-chip{padding:7px 14px;border-radius:20px;border:1.5px solid var(--border);background:var(--white);font-size:13px;font-family:'Jost',sans-serif;color:var(--dark);cursor:pointer;white-space:nowrap;transition:all 0.2s;flex-shrink:0}
   .rv-chip.active{background:var(--rose);color:white;border-color:var(--rose)}
-  .rv-modal-list{overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+  .rv-modal-list{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
   .rv-card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:16px}
   .rv-card-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
   .rv-card-av{width:36px;height:36px;border-radius:50%;background:var(--rose);display:flex;align-items:center;justify-content:center;color:white;font-size:13px;font-weight:600;font-family:'Jost',sans-serif;flex-shrink:0}
@@ -897,7 +901,12 @@ function dl(h){if(h<1)return(h*60)+' min';if(h===Math.floor(h))return h+' ore';r
 function np(p){return p.replace(/\s/g,'').replace(/^(\+40|0040)/,'0');}
 function isEm(s){return s.includes('@');}
 
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+function showPage(id){
+  // daca pagina ceruta nu exista, mergem la home (niciodata ecran alb)
+  const target=document.getElementById(id)||document.getElementById('phome');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  target.classList.add('active');window.scrollTo(0,0);
+}
 function goHome(){renderHome();showPage('phome');}
 
 // DROPDOWN
@@ -1138,12 +1147,12 @@ async function doReset(){
 }
 
 async function doLogout(){
-  await sb.auth.signOut();
+  try{await sb.auth.signOut({scope:'local'});}catch(e){}
   cu=null;cp=null;
-  updNav();
-  rvCheckAuth();
-  // Daca e pe pagina de profil sau programari, du-l la home
-  showPage('p0');
+  try{updNav();}catch(e){}
+  try{rvCheckAuth();}catch(e){}
+  // du-l la pagina principala
+  goHome();
 }
 
 // HOME
@@ -1358,10 +1367,10 @@ async function deleteAccount(){
   try{await sb.auth.signOut({scope:'local'});}catch(e){}
   cu=null;cp=null;
   closeDeleteModal();
-  updNav();
+  try{updNav();}catch(e){}
   try{rvCheckAuth();}catch(e){}
   goHome();
-  alert('Contul tău a fost șters definitiv.');
+  setTimeout(function(){alert('Contul tău a fost șters definitiv.');},150);
 }
 async function uploadAvatar(input){
   const file=input.files[0];if(!file)return;
@@ -1376,6 +1385,41 @@ async function uploadAvatar(input){
   setAvatarEl(document.getElementById('nav-avatar'),cp);
 }
 
+
+// Blocheaza pagina din spate cat timp e deschisa o fereastra si
+// pastreaza fereastra deasupra tastaturii (scroll doar in fereastra)
+(function(){
+  var locked=false,savedY=0,SEL='.login-modal-overlay,.rv-modal-overlay';
+  function overlays(){return Array.prototype.slice.call(document.querySelectorAll(SEL)).filter(function(el){return getComputedStyle(el).display!=='none';});}
+  function fit(list){
+    var vv=window.visualViewport;
+    list.forEach(function(el){
+      var t=vv?Math.round(vv.offsetTop)+'px':'0px';
+      var h=vv?Math.round(vv.height)+'px':'';
+      if(el.style.top!==t)el.style.top=t;
+      if(h&&el.style.height!==h)el.style.height=h;
+      if(el.style.bottom!=='auto')el.style.bottom='auto';
+    });
+  }
+  function sync(){
+    var list=overlays();
+    if(list.length&&!locked){
+      locked=true;savedY=window.pageYOffset||0;
+      document.body.style.top=(-savedY)+'px';
+      document.body.classList.add('modal-open');document.documentElement.classList.add('modal-open');
+    }else if(!list.length&&locked){
+      locked=false;
+      document.body.classList.remove('modal-open');document.documentElement.classList.remove('modal-open');
+      document.body.style.top='';
+      window.scrollTo(0,savedY);
+    }
+    if(list.length)fit(list);
+  }
+  new MutationObserver(sync).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',sync);window.visualViewport.addEventListener('scroll',sync);}
+  window.addEventListener('orientationchange',function(){setTimeout(sync,300);});
+  sync();
+})();
 
 init();
 </script>
