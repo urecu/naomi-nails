@@ -826,6 +826,8 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
       <div style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)"><span style="font-size:13px;color:var(--muted)">Telefon</span><span style="font-size:14px;font-weight:500;color:var(--dark)" id="pv-phone"></span></div>
       <div style="display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)"><span style="font-size:13px;color:var(--muted)">Email</span><span style="font-size:14px;font-weight:500;color:var(--dark)" id="pv-email"></span></div>
       <button class="btn" style="margin-top:1.5rem" onclick="showProfileEdit()">Editează datele</button>
+      <button class="btn btn-ghost" id="btn-delete-account" style="margin-top:2.5rem;color:var(--red);border-color:var(--red)" onclick="showDeleteModal()">Șterge contul</button>
+      <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.5">Ștergerea contului este definitivă și elimină datele tale personale.</p>
     </div>
     <div id="pv-edit" style="display:none">
       <label>Nume și prenume</label><input type="text" id="pe-name">
@@ -838,6 +840,19 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
       <button class="btn" onclick="saveProfile()">Salvează</button>
       <button class="btn btn-ghost" onclick="showProfileView()">Anulează</button>
     </div>
+  </div>
+</div>
+
+<!-- DELETE ACCOUNT MODAL -->
+<div class="login-modal-overlay" id="delModal" style="display:none">
+  <div class="login-modal">
+    <p style="font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;color:var(--dark);margin-bottom:10px">Ștergi contul?</p>
+    <p style="font-size:14px;color:var(--muted);line-height:1.6;margin-bottom:14px">Contul tău și datele tale personale (nume, telefon, email, poză, recenzii) vor fi șterse <b>definitiv</b>. Acțiunea nu poate fi anulată. Programările viitoare vor fi anulate, iar cele trecute rămân doar ca statistică anonimă, fără niciun nume sau număr de telefon.</p>
+    <label for="del-pass">Introdu parola pentru confirmare</label>
+    <input type="password" id="del-pass" placeholder="Parola ta" autocomplete="current-password">
+    <div id="del-error" class="error-msg" style="display:none"></div>
+    <button class="btn" id="del-confirm-btn" style="background:var(--red);color:#fff" onclick="deleteAccount()">Șterge definitiv contul</button>
+    <button class="btn btn-ghost" id="del-cancel-btn" onclick="closeDeleteModal()">Anulează</button>
   </div>
 </div>
 
@@ -1309,6 +1324,43 @@ async function saveProfile(){
   updNav();document.getElementById('pv-name').textContent=name;document.getElementById('pv-phone').textContent=phone;document.getElementById('pv-email').textContent=email;
   okEl.textContent='Datele au fost salvate!';okEl.style.display='block';
   setTimeout(showProfileView,1500);
+}
+// DELETE ACCOUNT
+function showDeleteModal(){
+  document.getElementById('del-pass').value='';
+  document.getElementById('del-error').style.display='none';
+  document.getElementById('del-confirm-btn').disabled=false;
+  document.getElementById('del-confirm-btn').textContent='Șterge definitiv contul';
+  document.getElementById('delModal').style.display='flex';
+}
+function closeDeleteModal(){document.getElementById('delModal').style.display='none';}
+async function deleteAccount(){
+  const errEl=document.getElementById('del-error');
+  const btn=document.getElementById('del-confirm-btn');
+  const pass=document.getElementById('del-pass').value;
+  errEl.style.display='none';
+  if(!cu){closeDeleteModal();return;}
+  if(!pass){errEl.textContent='Introdu parola pentru a confirma.';errEl.style.display='block';return;}
+  btn.disabled=true;btn.textContent='Se șterge...';
+  // 1. confirmare identitate cu parola
+  const{error:authErr}=await sb.auth.signInWithPassword({email:cu.email,password:pass});
+  if(authErr){errEl.textContent='Parolă incorectă.';errEl.style.display='block';btn.disabled=false;btn.textContent='Șterge definitiv contul';return;}
+  // 2. sterge poza de profil din storage (best effort)
+  try{
+    const{data:files}=await sb.storage.from('avatars').list(cu.id);
+    if(files&&files.length){await sb.storage.from('avatars').remove(files.map(f=>cu.id+'/'+f.name));}
+  }catch(e){}
+  // 3. sterge contul si toate datele (functie securizata in Supabase)
+  const{error:delErr}=await sb.rpc('delete_my_account');
+  if(delErr){errEl.textContent='Nu s-a putut șterge contul: '+delErr.message;errEl.style.display='block';btn.disabled=false;btn.textContent='Șterge definitiv contul';return;}
+  // 4. deconectare locala + curatare stare
+  try{await sb.auth.signOut({scope:'local'});}catch(e){}
+  cu=null;cp=null;
+  closeDeleteModal();
+  updNav();
+  try{rvCheckAuth();}catch(e){}
+  goHome();
+  alert('Contul tău a fost șters definitiv.');
 }
 async function uploadAvatar(input){
   const file=input.files[0];if(!file)return;
