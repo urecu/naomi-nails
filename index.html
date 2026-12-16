@@ -732,7 +732,8 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
         <span style="margin-left:auto;font-size:13px;color:var(--rose)">↗</span>
       </a>
     </div>
-    <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:1.5rem">© 2025 Naomi Stanciu Nails · Suceava</p>
+    <p style="font-size:12px;text-align:center;margin-top:1.5rem;line-height:2"><a href="termeni.html" style="color:var(--rose);text-decoration:underline">Termeni și condiții</a> &nbsp;·&nbsp; <a href="confidentialitate.html" style="color:var(--rose);text-decoration:underline">Politica de confidențialitate</a></p>
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:4px">© 2026 Naomi Stanciu Nails · SN Therapy SRL · Suceava</p>
   </div>
 </div>
 
@@ -832,6 +833,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
       <button class="btn" style="margin-top:1.5rem" onclick="showProfileEdit()">Editează datele</button>
       <button class="btn btn-ghost" id="btn-delete-account" style="margin-top:2.5rem;color:var(--red);border-color:var(--red)" onclick="showDeleteModal()">Șterge contul</button>
       <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.5">Ștergerea contului este definitivă și elimină datele tale personale.</p>
+      <p style="font-size:12px;text-align:center;margin-top:1.5rem;line-height:2"><a href="termeni.html" style="color:var(--rose);text-decoration:underline">Termeni și condiții</a> &nbsp;·&nbsp; <a href="confidentialitate.html" style="color:var(--rose);text-decoration:underline">Politica de confidențialitate</a></p>
     </div>
     <div id="pv-edit" style="display:none">
       <label>Nume și prenume</label><input type="text" id="pe-name">
@@ -1015,7 +1017,7 @@ function showLoginModal(afterFn){
       <button id="lm-tab-reg" style="flex:1;padding:10px;text-align:center;font-size:14px;cursor:pointer;color:var(--muted);background:none;border:none;font-family:'Jost',sans-serif;border-bottom:2px solid transparent;margin-bottom:-1px" onclick="lmTab('reg')">Cont nou</button>
     </div>
     <!-- LOGIN -->
-    <div id="lm-login">
+    <div id="lm-in">
       <label>Email sau număr de telefon</label>
       <input type="text" id="lm-id" placeholder="email sau 0712345678" autocomplete="username">
       <label>Parolă</label>
@@ -1032,6 +1034,7 @@ function showLoginModal(afterFn){
       <input type="email" id="lm-email" placeholder="adresa@email.com" autocomplete="email">
       <label>Parolă</label><input type="password" id="lm-regpw" placeholder="minim 6 caractere" autocomplete="new-password">
       <div id="lm-reg-err" class="error-msg" style="display:none"></div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:10px;text-align:center">Prin crearea contului ești de acord cu <a href="termeni.html" style="color:var(--rose);text-decoration:underline">Termenii și condițiile</a> și cu <a href="confidentialitate.html" style="color:var(--rose);text-decoration:underline">Politica de confidențialitate</a>.</p>
       <button class="btn" onclick="doRegister()">Creează cont</button>
     </div>
     <!-- FORGOT -->
