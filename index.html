@@ -587,15 +587,23 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
   var RV_STAR_E='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#DDD" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
   function rvInit(n){return n.split(' ').filter(Boolean).map(function(w){return w[0];}).join('').substring(0,2).toUpperCase();}
   var rvAll=[].concat(RV_MERO),rvCur=0,rvTimer,rvStars=0,rvSiteCount=0,RV_BASE=465,RV_SLIDER=7;
+  function rvEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function rvApply(data){
+    data=data||[];
+    // cele mai noi primele (dupa data crearii, daca exista)
+    if(data[0]&&data[0].created_at){data=data.slice().sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});}
+    rvSiteCount=data.length;
+    rvAll=data.map(function(r){return{name:r.nume_client||'Clienta',text:r.descriere||'',rating:r.rating,mero:false};}).concat(RV_MERO);
+    document.getElementById('rvCount').textContent='('+(RV_BASE+rvSiteCount)+' evaluari)';
+    rvCur=0;rvBuild();rvAuto();
+  }
   function rvLoadSite(){
-    sb.from('recenzii').select('nume_client,rating,descriere').eq('sursa','site').order('id',{ascending:false}).limit(50).then(function(res){
-      var data=res.data;
-      if(data&&data.length){
-        rvSiteCount=data.length;
-        rvAll=data.map(function(r){return{name:r.nume_client,text:r.descriere,rating:r.rating,mero:false};}).concat(RV_MERO);
-        document.getElementById('rvCount').textContent='('+(RV_BASE+rvSiteCount)+' evaluari)';
+    sb.from('recenzii').select('*').eq('sursa','site').order('created_at',{ascending:false}).limit(50).then(function(res){
+      if(res.error){
+        // daca nu exista coloana created_at, folosim id
+        return sb.from('recenzii').select('*').eq('sursa','site').order('id',{ascending:false}).limit(50).then(function(r2){rvApply(r2.data);});
       }
-      rvBuild();rvAuto();
+      rvApply(res.data);
     }).catch(function(){rvBuild();rvAuto();});
   }
   function rvBuild(){
@@ -603,7 +611,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
     var dots=document.getElementById('rvDots');
     var slides=rvAll.slice(0,RV_SLIDER);
     track.innerHTML=slides.map(function(r){
-      return '<div class="rv-slide"><div class="rv-quote">"</div><p class="rv-text">'+r.text+'</p><div class="rv-footer"><div class="rv-avatar">'+rvInit(r.name)+'</div><div><p class="rv-name">'+r.name+'</p><div class="rv-stars">'+RV_STAR.repeat(r.rating||5)+'</div></div>'+(r.mero?'<span class="rv-source">Mero</span>':'')+'</div></div>';
+      return '<div class="rv-slide"><div class="rv-quote">"</div>'+(r.text?'<p class="rv-text">'+rvEsc(r.text)+'</p>':'')+'<div class="rv-footer"><div class="rv-avatar">'+rvInit(r.name)+'</div><div><p class="rv-name">'+rvEsc(r.name)+'</p><div class="rv-stars">'+RV_STAR.repeat(r.rating||5)+'</div></div>'+(r.mero?'<span class="rv-source">Mero</span>':'')+'</div></div>';
     }).join('');
     dots.innerHTML='';
     slides.forEach(function(_,i){
@@ -655,11 +663,10 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
       if(!session)return;
       if(!rvStars){alert('Te rugam sa selectezi un numar de stele.');return;}
       var text=document.getElementById('rvText').value.trim();
-      if(!text){document.getElementById('rvText').focus();return;}
       var svc=document.getElementById('rvSvc').value;
       sb.from('profiles').select('nume').eq('id',session.user.id).single().then(function(pr){
         var nume=(pr.data&&pr.data.nume)||session.user.email.split('@')[0]||'Clienta';
-        var descriere=svc?('['+svc+'] '+text):text;
+        var descriere=(svc?('['+svc+'] '+text):text).trim();
         sb.from('recenzii').insert({
           user_id:session.user.id,
           artist_id:'360925df-6f66-462e-9d69-24321086fb7f',
@@ -694,12 +701,12 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
     else if(f==='3')list=list.filter(function(r){return(r.rating||5)===3;});
     else if(f==='desc')list.sort(function(a,b){return(b.rating||5)-(a.rating||5);});
     else if(f==='asc')list.sort(function(a,b){return(a.rating||5)-(b.rating||5);});
-    else if(f==='new')list=list.slice().sort(function(a,b){return a.mero?1:-1;});
+    else if(f==='new')list=list.filter(function(r){return !r.mero;}).concat(list.filter(function(r){return r.mero;}));
     var el=document.getElementById('rvModalList');
     if(!list.length){el.innerHTML='<p style="text-align:center;color:var(--muted);font-size:14px;padding:20px">Nicio recenzie pentru acest filtru.</p>';return;}
     el.innerHTML=list.map(function(r){
       var rt=r.rating||5;
-      return '<div class="rv-card"><div class="rv-card-head"><div class="rv-card-av">'+rvInit(r.name)+'</div><div><p class="rv-card-name">'+r.name+'</p><div class="rv-card-stars">'+RV_STAR.repeat(rt)+RV_STAR_E.repeat(5-rt)+'</div></div>'+(r.mero?'<span class="rv-card-src">Mero</span>':'')+'</div><p class="rv-card-text">'+r.text+'</p></div>';
+      return '<div class="rv-card"><div class="rv-card-head"><div class="rv-card-av">'+rvInit(r.name)+'</div><div><p class="rv-card-name">'+rvEsc(r.name)+'</p><div class="rv-card-stars">'+RV_STAR.repeat(rt)+RV_STAR_E.repeat(5-rt)+'</div></div>'+(r.mero?'<span class="rv-card-src">Mero</span>':'')+'</div>'+(r.text?'<p class="rv-card-text">'+rvEsc(r.text)+'</p>':'')+'</div>';
     }).join('');
   }
   rvBuild();
@@ -1374,6 +1381,7 @@ async function deleteAccount(){
   closeDeleteModal();
   try{updNav();}catch(e){}
   try{rvCheckAuth();}catch(e){}
+  try{rvLoadSite();}catch(e){}   // recenzia contului sters dispare din lista
   goHome();
   setTimeout(function(){alert('Contul tău a fost șters definitiv.');},150);
 }
