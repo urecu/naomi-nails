@@ -1058,9 +1058,10 @@ async function doLogin(){
   let em=id;
   if(!isEm(id)){
     const ph=np(id);
-    const{data:pr,error:pe}=await sb.from('profiles').select('email').eq('telefon',ph).single();
-    if(pe||!pr||!pr.email){e.textContent='Nu există cont cu acest număr de telefon.';e.style.display='block';return;}
-    em=pr.email;
+    const{data:prs,error:pe}=await sb.from('profiles').select('email').eq('telefon',ph).limit(1);
+    if(pe||!prs||!prs.length){e.textContent='Nu există cont cu acest număr de telefon.';e.style.display='block';return;}
+    // conturile create doar cu telefon au emailul intern <telefon>@naomi.local in Auth
+    em=prs[0].email||(ph+'@naomi.local');
   }
   const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});
   if(error){e.textContent='Email/telefon sau parolă greșită.';e.style.display='block';return;}
